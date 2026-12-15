@@ -1,0 +1,28 @@
+services:
+  broker:
+    image: eclipse-mosquitto:2.0.22
+    network_mode: none
+    volumes:
+      - ./mosquitto.conf:/lab/mosquitto.conf:ro
+      - ./acl:/lab/acl:ro
+      - data:/mosquitto/data
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "1883"]
+      interval: 1s
+      retries: 10
+    tmpfs:
+      - /run/lab
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        for client in hub alpha beta monitor observer; do
+          echo "$$client:fixture-$$client" >> /run/lab/passwords
+        done
+        mosquitto_passwd -U /run/lab/passwords
+        cat /lab/acl > /run/lab/acl
+        chown mosquitto:mosquitto /run/lab/acl /run/lab/passwords /mosquitto/data
+        exec mosquitto -c /lab/mosquitto.conf
+volumes:
+  data:
+
