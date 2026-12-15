@@ -3,6 +3,7 @@
 import json
 import logging
 import math
+import socket
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -57,11 +58,42 @@ def request_for(route, job, now):
     )
 
 
+def local_send(route, job):
+    data = {
+        "channel": route["channel"],
+        "id": job["id"],
+        "op": job["op"],
+        "revision": job["revision"],
+    }
+    if job["op"] == "send":
+        body = json.loads(job["body"])
+        data.update({k: body[k] for k in ("type", "title", "message", "expires_at")})
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.settimeout(8)
+        try:
+            sock.connect(route["socket"])
+        except OSError:
+            return "retry"
+        try:
+            sock.sendall(json.dumps(data, ensure_ascii=False).encode() + b"\n")
+            with sock.makefile("rb") as reply:
+                status = reply.readline(32)
+            if status == b"ok\n":
+                return "accepted"
+            if status == b"denied\n":
+                return "failed"
+        except OSError:
+            pass
+        return "retry" if route.get("idempotent") else "uncertain"
+
+
 def send(route, job, now):
     if route.get("simulate"):
         return "accepted"
     if job["op"] == "send" and job["expires"] <= now:
         return "failed"
+    if "socket" in route:
+        return local_send(route, job)
     request = request_for(route, job, now)
     try:
         with build_opener(NoRedirect).open(request, timeout=5) as response:

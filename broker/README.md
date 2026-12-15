@@ -8,6 +8,11 @@ passwords are for this lab only. Never expose this configuration on a network.
 
 ## Topics
 
+The private owner gateway also uses `witchup/v1/users/{user}/board` for
+coalesced invalidations after owner writes. Only the server subscribes. It
+forwards opaque cursors through an authorized change wait and the client
+reloads the HTTP snapshot. These signals never contain card text or positions.
+
 Use MQTT 5, QoS 1 and UTF-8 JSON. Each placeholder is a single opaque ID.
 Grant access to concrete IDs only. Use a new version prefix for breaking changes.
 

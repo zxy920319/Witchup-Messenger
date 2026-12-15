@@ -111,6 +111,11 @@ def preferences(p):
 
 
 def eligibility(body, route, p, now):
+    if any(
+        field in route and body[key] not in route[field]
+        for field, key in (("sources", "source"), ("types", "type"))
+    ):
+        return "skip"
     if body["audience"] not in route["audiences"]:
         return "skip"
     if route["channel"] in ("mirror", "wake") and body["audience"] != "household":

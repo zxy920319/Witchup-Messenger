@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from paho.mqtt import client as mqtt
 
+from .gateway import flush_board
 from .policy import check, identifier
 
 
@@ -93,6 +94,8 @@ def publish_loop(store, stop):
     client.tls_set(ca_certs=config.get("ca"))
     client.connect_async(config["host"], config.get("port", 8883))
     publisher = Publisher(client)
+    if store.gateway:
+        store.gateway.connect(client)
     client.loop_start()
     next_status = 0
     try:
@@ -104,7 +107,8 @@ def publish_loop(store, stop):
                     publisher, "services", "messenger", "up"
                 ):
                     next_status = time.monotonic() + 25
-                if not flush(store, publisher):
+                board = store.gateway and flush_board(store, publisher)
+                if not flush(store, publisher) and not board:
                     stop.wait(0.5)
             except (RuntimeError, ValueError, OSError):
                 stop.wait(2)

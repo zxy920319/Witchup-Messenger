@@ -45,6 +45,18 @@ class Handler(BaseHTTPRequestHandler):
         if store.config.get("paused") and role != "operator":
             raise Paused
         if role == "producer":
+            if (
+                path == "POST /v1/board"
+                and store.gateway
+                and identity.get("board_user") in store.config["users"]
+            ):
+                check(not data)
+                with store.transaction() as db:
+                    db.execute(
+                        "INSERT INTO board_changes VALUES (?,1,1) ON CONFLICT(user) DO UPDATE SET revision=revision+1,pending=1",
+                        (identity["board_user"],),
+                    )
+                return {"ok": True}
             if path == "POST /v1/notices":
                 return store.submit(identity, data)
             if path == "GET /v1/decisions":
@@ -64,6 +76,10 @@ class Handler(BaseHTTPRequestHandler):
             device = store.config["routes"][user]
             return store.inbox(device["user"], device=device)
         if role == "user" and user in store.config["users"]:
+            if path == "GET /v1/changes" and store.gateway:
+                return store.gateway.wait(
+                    user, self.headers.get("X-Messenger-Cursor", "")
+                )
             if path == "GET /v1/desktop":
                 if "desktop" not in store.settings(user).get("channels", []):
                     return []

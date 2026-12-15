@@ -1,5 +1,8 @@
 # Witchup Messenger pilot
 
+For the RP4 deployment see [production operations](production/README.md).
+The pilot results below describe the isolated development environment.
+
 The service owns notification state, delivery attempts and scoped MQTT invalidations.
 Hub owns the calendar and saved board state. Home owns observations and execution.
 The included examples run locally without live household credentials.
@@ -48,6 +51,8 @@ Reconcile 409 against the current source revision.
 | User | GET /v1/active, GET /v1/history | Current undismissed notices or latest 250 notices, including terminal states and action outcomes. |
 | User | POST /v1/state | Supply id, revision and action. Use read, acknowledged, dismissed or respond with a choice ID. |
 | User | GET or POST /v1/preferences | Read or replace settings. Omitted filters allow all. Empty lists select none. |
+| User | GET /v1/changes | When the gateway is enabled, return opaque board and notices cursors. Send their concatenation as X-Messenger-Cursor to wait up to 3.5 seconds. |
+| Hub producer | POST /v1/board | Submit an empty object after a successful board write. The credential fixes the target user via board_user. |
 | User | GET /v1/desktop | Explicit opt-in and a server-side desktop audience grant are both required. |
 | Device | GET /v1/active | Route-scoped display projection after privacy and preference checks. No history or responses. |
 | Operator | GET /v1/metrics, GET /v1/exceptions | Queue age, counts and up to 250 failed or uncertain destinations without notice bodies. |

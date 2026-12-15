@@ -1,0 +1,21 @@
+services:
+  broker:
+    extends:
+      file: base.yaml
+      service: broker
+    networks:
+      default:
+        aliases: [mosquitto]
+  messenger:
+    image: witchup:messenger-rp4-2
+    restart: unless-stopped
+    volumes:
+      - ./private/messenger:/run/private:ro
+      - ${HOME}/homeassistant/witchup-messenger/socket:/run/bridge:ro
+      - messenger-data:/data
+    ports:
+      - "127.0.0.1:8787:8787"
+    depends_on: [broker]
+volumes:
+  broker-data:
+  messenger-data:
