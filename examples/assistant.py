@@ -23,7 +23,9 @@ def recommendation(expires):
     }
 
 
-def simulate_home(request, decision, now, *, window_open, authorized):
+def simulate_home(
+    request, decision, now, *, window_open, authorized, fake_result="timeout"
+):
     if (
         decision["key"] != request["key"]
         or decision["revision"] != request["revision"]
@@ -35,6 +37,9 @@ def simulate_home(request, decision, now, *, window_open, authorized):
     if decision["choice"] == "ignore":
         return "ignored"
     if decision["choice"] == "later":
-        return "ignored"
-    # Simulation deliberately cannot report physical execution.
-    return "unknown" if decision["choice"] == "pause" else "rejected"
+        return "snoozed"
+    if decision["choice"] != "pause":
+        return "rejected"
+    return {"timeout": "unknown", "success": "executed", "failure": "failed"}[
+        fake_result
+    ]

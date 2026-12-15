@@ -44,7 +44,7 @@ Reconcile 409 against the current source revision.
 | --- | --- | --- |
 | Producer | POST /v1/notices | Returns id, revision and state. Keyed by credential-bound source, allowed audience and occurrence key. |
 | Producer | GET /v1/decisions | Pending decisions for this origin only, including the respondent and expiry. Poll and deduplicate by notice ID and revision. |
-| Producer | POST /v1/outcome | Supply id and result, one of executed, rejected, unknown or ignored. Home must revalidate before execution. |
+| Producer | POST /v1/outcome | Supply id and result, one of executed, rejected, failed, unknown, snoozed or ignored. Home must revalidate before execution. |
 | User | GET /v1/active, GET /v1/history | Current undismissed notices or latest 250 notices, including terminal states and action outcomes. |
 | User | POST /v1/state | Supply id, revision and action. Use read, acknowledged, dismissed or respond with a choice ID. |
 | User | GET or POST /v1/preferences | Read or replace settings. Omitted filters allow all. Empty lists select none. |
@@ -81,7 +81,7 @@ Example settings for a user in London
   "priorities":["normal","high"],
   "sources":["witchup-hub"],
   "types":["waste-watch.collection.reminder"],
-  "quiet":{"zone":"Europe/London","start":"22:00","end":"07:00"}
+  "quiet":{"zone":"Europe/London","start":"22:00","end":"07:00","except_priorities":["high"]}
 }
 ```
 
@@ -96,7 +96,8 @@ title, message and expires_at. A wake endpoint receives only id and operation.
 Mirror and wake routes accept household content only. Never assign a shared
 display to a private audience. A device can rebuild from its active endpoint.
 
-A route with escalate_after in seconds runs only after that delay while still
+The optional except_priorities list bypasses only quiet hours. All route and
+privacy filters still apply. A route with escalate_after in seconds runs only after that delay while still
 unacknowledged. Each worker reevaluates grants, preferences, quiet time and
 expiry. Six attempts maximum for transient failures with delays of 5, 10, 20,
 40 and 80 seconds. Set idempotent only for a destination verified to honor

@@ -22,6 +22,7 @@ services:
         mosquitto_passwd -U /run/lab/passwords
         cat /lab/acl > /run/lab/acl
         chown mosquitto:mosquitto /run/lab/acl /run/lab/passwords /mosquitto/data
+        if test -f /mosquitto/data/mosquitto.db; then chown mosquitto:mosquitto /mosquitto/data/mosquitto.db; fi
         exec mosquitto -c /lab/mosquitto.conf
 volumes:
   data:

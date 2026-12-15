@@ -40,6 +40,15 @@ export function followChanges(client, topic, reconcile) {
 }
 
 export function statusAt(observation, now = Date.now()) {
-  const expiry = Date.parse(observation?.observed_at) + observation?.ttl_seconds * 1000;
-  return expiry > now && typeof observation.state === "string" ? observation.state : "unknown";
+  if (!observation || observation.version !== 1 ||
+      Object.keys(observation).length !== 5 ||
+      typeof observation.display_name !== "string" || !observation.display_name.trim() ||
+      observation.display_name.length > 64 ||
+      !Number.isInteger(observation.ttl_seconds) || observation.ttl_seconds < 1 ||
+      observation.ttl_seconds > 3600 ||
+      !/T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|\+00:00)$/.test(observation.observed_at) ||
+      !["running","idle","busy","failed","recovered","up","down","degraded"].includes(observation.state))
+    return "unknown";
+  const start = Date.parse(observation.observed_at);
+  return start <= now && now < start + observation.ttl_seconds * 1000 ? observation.state : "unknown";
 }

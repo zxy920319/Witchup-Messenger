@@ -21,9 +21,11 @@ test("refetch after reconnect, gaps and revision-preserving user changes",async(
 });
 
 test("stale service observation becomes unknown and fresh state recovers",()=>{
-  const status = {observed_at:"2026-01-01T10:00:00Z",ttl_seconds:60,state:"busy"};
+  const status = {version:1,display_name:"Demo",observed_at:"2026-01-01T10:00:00Z",ttl_seconds:60,state:"busy"};
   const start = Date.parse(status.observed_at);
   assert.equal(statusAt(status,start+59999),"busy");
   assert.equal(statusAt(status,start+60000),"unknown");
+  for (const invalid of [{version:2},{prompt:"private"},{ttl_seconds:-1},{state:"freeform"}])
+    assert.equal(statusAt({...status,...invalid},start),"unknown");
   assert.equal(statusAt({...status,observed_at:new Date(start+65000).toISOString(),state:"idle"},start+66000),"idle");
 });

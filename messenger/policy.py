@@ -88,7 +88,17 @@ def preferences(p):
             check(options is None or value in options)
     if "quiet" in p:
         q = p["quiet"]
-        check(isinstance(q, dict) and set(q) == {"zone", "start", "end"})
+        check(
+            isinstance(q, dict)
+            and {"zone", "start", "end"}
+            <= set(q)
+            <= {"zone", "start", "end", "except_priorities"}
+        )
+        exceptions = q.get("except_priorities", [])
+        check(
+            isinstance(exceptions, list)
+            and all(v in tuple(PRIORITIES) for v in exceptions)
+        )
         string(q["zone"])
         try:
             ZoneInfo(q["zone"])
@@ -115,6 +125,8 @@ def eligibility(body, route, p, now):
             return "skip"
     if "quiet" in p:
         q = p["quiet"]
+        if body["priority"] in q.get("except_priorities", []):
+            return "send"
         t = datetime.fromtimestamp(now, ZoneInfo(q["zone"])).strftime("%H:%M")
         start, end = q["start"], q["end"]
         if start <= t < end if start < end else t >= start or t < end:

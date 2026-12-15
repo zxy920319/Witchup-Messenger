@@ -26,14 +26,18 @@ try {
     await p.getByText("1 unread").waitFor();
   }
   await a.getByText("Mark read").click();
+  await a.getByText("Delivery trace").click();
+  await a.getByText(/hall accepted.*mobile accepted/).waitFor();
+  const receipt=await a.locator("code").textContent();
   await a.getByText("0 unread").waitFor();
-  await a.locator("summary").click();
+  await a.getByText("Delivery settings").click();
   const desktop = a.getByLabel("Desktop");
   assert.equal(await desktop.isChecked(),false);
   await desktop.check();
   await a.getByText("Save settings").click();
   await a.waitForFunction(()=>popups.length === 1);
-  await a.locator("summary").click();
+  assert.equal(await a.evaluate(()=>popups[0].tag),"witchup_"+receipt);
+  await a.getByText("Delivery settings").click();
   await desktop.uncheck();
   await a.getByText("Save settings").click();
   await a.waitForFunction(()=>popups[0].closed);
@@ -44,6 +48,7 @@ try {
   await b.getByText("No active notifications.").waitFor();
   await a.reload();
   await a.getByText("No active notifications.").waitFor();
+  await a.getByText("Recycling collection").waitFor();
   await a.getByText("History",{exact:true}).click();
   await a.getByText("Recycling tomorrow").waitFor();
   console.log("PASS centre, unread count, desktop opt-in/out, cross-session dismissal and history");

@@ -141,15 +141,22 @@ def run(root):
         retry(lambda: get("active"))
         messages = queue.Queue()
 
-        def connect(user):
-            c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv5)
+        def connect(user, *, wss=False):
+            c = mqtt.Client(
+                mqtt.CallbackAPIVersion.VERSION2,
+                protocol=mqtt.MQTTv5,
+                transport="websockets" if wss else "tcp",
+            )
             c.username_pw_set(user, "fixture-" + user)
             c.tls_set(ca_certs=str(root / "broker/cert.pem"))
             c.on_message = lambda client, data, msg: messages.put(
                 (user, msg.topic, json.loads(msg.payload))
             )
             c.on_connect = lambda client, *_: client.subscribe("witchup/v1/#", qos=1)
-            retry(lambda: c.connect("127.0.0.1", port))
+            target = (
+                int(compose("port", "broker", "9001").split(":")[-1]) if wss else port
+            )
+            retry(lambda: c.connect("127.0.0.1", target))
             c.loop_start()
             clients.append(c)
             return c
@@ -164,7 +171,7 @@ def run(root):
                     return payload
             raise TimeoutError(end)
 
-        alex = connect("alex")
+        alex = connect("alex", wss=True)
         receive("alex", "messenger/status")
         remote = connect("rp5")
         receive("rp5", "messenger/status")
@@ -178,6 +185,17 @@ def run(root):
         legacy.subscribe("switchbot/test/status", qos=1)
         legacy.publish("switchbot/test/status", '{"online":true}', qos=1)
         assert receive("legacy", "test/status") == {"online": True}
+        legacy.disconnect()
+        legacy.loop_stop()
+        legacy = connect("legacy")
+        for _ in range(50):
+            if legacy.is_connected():
+                break
+            time.sleep(0.1)
+        legacy.subscribe("switchbot/test/status", qos=1)
+        legacy.publish("switchbot/test/status", '{"restart":true}', qos=1)
+        assert receive("legacy", "test/status") == {"restart": True}
+        assert alex.is_connected()
         agent = connect("agent")
         publisher = Publisher(agent)
         for _ in range(50):
@@ -185,8 +203,19 @@ def run(root):
                 break
             time.sleep(0.1)
         assert not snapshot(publisher, "agents", "forbidden", "busy")
-        assert snapshot(publisher, "agents", "demo", "busy")
-        assert receive("alex", "demo/status")["state"] == "busy"
+        for state in ("running", "idle", "failed", "recovered"):
+            assert snapshot(
+                publisher, "agents", "demo", state, display_name="Test agent"
+            )
+            observed = receive("alex", "demo/status")
+            assert set(observed) == {
+                "version",
+                "display_name",
+                "observed_at",
+                "ttl_seconds",
+                "state",
+            }
+            assert observed["state"] == state and observed["version"] == 1
         assert not get("active")
         send = http_sender(url, "demo-hub")
         body = {

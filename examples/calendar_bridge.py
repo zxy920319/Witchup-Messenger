@@ -48,6 +48,24 @@ def terminate(body, revision, operation="cancel"):
     }
 
 
+def maintenance(day, zone="Europe/London"):
+    """Home raises a distinct operational alert when the schedule runs out."""
+    local = ZoneInfo(zone)
+    return {
+        "version": 1,
+        "source": "witchup-home",
+        "audience": "household",
+        "type": "waste-watch.calendar.exhausted",
+        "key": f"maintenance/waste/{day.isoformat()}",
+        "priority": "normal",
+        "title": "Collection calendar needs updating",
+        "message": "Import the next collection schedule before sending reminders.",
+        "revision": 1,
+        "actions": [],
+        "expires_at": utc(datetime.combine(day + timedelta(days=7), time.min, local)),
+    }
+
+
 def http_sender(url, token):
     endpoint = urlsplit(url)
     if endpoint.scheme != "https" and not (

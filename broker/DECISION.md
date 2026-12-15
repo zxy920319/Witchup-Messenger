@@ -5,11 +5,15 @@ Use direct MQTT 5 over WSS for the next private pilot. Run `npm ci`, then
 Chrome). The trial pins a newly generated loopback certificate in a temporary
 browser. It uses synthetic HTTP state and disposable credentials.
 
-With Mosquitto 2.0.22, alpha received committed revisions in two isolated
-browser contexts. A beta wildcard subscription received only beta traffic.
-Rotating alpha's password and reloading disconnected the existing alpha client,
-refused its old password and accepted the replacement. Beta stayed connected.
-The trial uses one identity per project to test ACL boundaries. For deployment
+With Mosquitto 2.0.22, two isolated alpha browser sessions converged after a
+drag, a rejected save and concurrent saves. A beta wildcard subscription received
+only beta traffic. Each session fetched a unique random MQTT principal using a
+temporary HTTP-only cookie. An issuer-side expiry job removed one principal and
+reloaded the password file. Its active connection closed, reconnect failed and
+a fresh session succeeded. The other alpha session and beta stayed connected.
+Expiry depends on timely issuer cleanup. A gateway could validate the Hub
+session on each connection and enforce deadlines centrally, at the cost of
+an additional deployment and failure point. For deployment
 issue a unique principal per session, restrict topics to current grants, revoke
 on sign-out and renew via authenticated Hub HTTP. Repeat the test against the
 deployed broker before enabling browser access. If Hub cannot provision and

@@ -37,17 +37,26 @@ class Publisher:
             return self.result is True
 
 
-def snapshot(client, kind, name, state, ttl=60):
+def snapshot(client, kind, name, state, ttl=60, *, display_name=None):
     identifier(name)
+    display_name = name if display_name is None else display_name
     check(
-        kind in ("agents", "services")
-        and state in ("idle", "busy", "up", "down", "degraded")
+        isinstance(display_name, str)
+        and 0 < len(display_name) <= 64
+        and display_name.isprintable()
     )
+    allowed = {
+        "agents": {"idle", "busy", "running", "failed", "recovered"},
+        "services": {"up", "down", "degraded", "failed", "recovered"},
+    }
+    check(kind in allowed and state in allowed[kind])
     check(type(ttl) is int and 0 < ttl <= 3600)
     props = mqtt.Properties(mqtt.PacketTypes.PUBLISH)
     props.MessageExpiryInterval = ttl
     payload = json.dumps(
         {
+            "version": 1,
+            "display_name": display_name,
             "state": state,
             "observed_at": datetime.now(UTC).isoformat(),
             "ttl_seconds": ttl,

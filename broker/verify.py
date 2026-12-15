@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import tempfile
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -78,6 +79,8 @@ def test():
     status = "witchup/v1/services/demo/status"
     body = json.dumps(
         {
+            "version": 1,
+            "display_name": "Demo",
             "state": "up",
             "observed_at": datetime.now(UTC).isoformat(),
             "ttl_seconds": 60,
@@ -113,7 +116,23 @@ def test():
     snapshot("beta", own, "control")
     publish("hub", own, "", "-r")
     publish("hub", board + "revision", "", "-r")
-    publish("hub", board + "revision", '{"revision":42}')
+    publish(
+        "hub",
+        board + "revision",
+        json.dumps(
+            {
+                "version": 1,
+                "event_id": "move-42",
+                "project": "alpha",
+                "source": "witchup-hub",
+                "committed_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+                "card": "demo",
+                "column": "done",
+                "position": 0,
+                "revision": 42,
+            }
+        ),
+    )
     publish("hub", board + "preview", '{"card":"demo"}')
     snapshot("alpha", board + "#", None)
     print("PASS authentication, ACLs and transient board events")
@@ -122,6 +141,26 @@ def test():
     snapshot("observer", "witchup/v1/agents/demo/status", None)
     print("PASS expiry")
     print("PASS retained status after container replacement")
+    # Restore a clean-stop snapshot into an independent Docker volume.
+    with tempfile.TemporaryDirectory() as folder:
+        archive = str(Path(folder) / "mosquitto.db")
+        run("stop", "broker")
+        run("cp", "broker:/mosquitto/data/mosquitto.db", archive)
+        original = compose[3]
+        compose[3] = original + "-restore"
+        try:
+            run("create", "broker")
+            run("cp", archive, "broker:/mosquitto/data/mosquitto.db")
+            run("up", "--wait", "--wait-timeout", "20")
+            snapshot("observer", status, body)
+        finally:
+            try:
+                run("down", "-v")
+            finally:
+                compose[3] = original
+        run("up", "--wait", "--wait-timeout", "20")
+        snapshot("observer", status, body)
+        print("PASS independent broker restore and rollback")
 
 
 if __name__ == "__main__":

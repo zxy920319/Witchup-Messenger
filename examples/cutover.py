@@ -28,3 +28,32 @@ def reconcile(eligible, attempts):
         "hold": uncertain - accepted,
         "sent": accepted,
     }
+
+
+class Simulation:
+    """Single-source rehearsal with explicit pause and per-destination evidence."""
+
+    def __init__(self):
+        self.active = "legacy"
+        self.attempts = []
+
+    def pause(self):
+        self.active = None
+
+    def resume(self, sender):
+        if self.active or sender not in ("legacy", "messenger"):
+            raise ValueError("pause both senders before switching")
+        self.active = sender
+
+    def dispatch(self, sender, eligible, simulate):
+        if self.active != sender:
+            raise RuntimeError("sender disabled")
+        for occurrence, destination in sorted(
+            reconcile(eligible, self.attempts)["resume"]
+        ):
+            try:
+                result = simulate(occurrence, destination)
+            except TimeoutError:
+                result = "uncertain"
+            self.attempts.append(Attempt(occurrence, destination, result))
+        return reconcile(eligible, self.attempts)

@@ -314,7 +314,10 @@ class Store:
             ]
 
     def outcome(self, principal, id, result):
-        check(result in ("executed", "rejected", "unknown", "ignored"))
+        check(
+            result
+            in ("executed", "rejected", "unknown", "ignored", "failed", "snoozed")
+        )
         with self.transaction() as db:
             row = db.execute(
                 "SELECT * FROM decisions JOIN notices USING(id) WHERE id=?", (id,)
