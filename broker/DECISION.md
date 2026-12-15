@@ -5,7 +5,7 @@ Use direct MQTT 5 over WSS for the next private pilot. Run `npm ci`, then
 Chrome). The trial pins a newly generated loopback certificate in a temporary
 browser. It uses synthetic HTTP state and disposable credentials.
 
-With Mosquitto 2.0.22, two isolated alpha browser sessions converged after a
+With Mosquitto 2.1.2, two isolated alpha browser sessions converged after a
 drag, a rejected save and concurrent saves. A beta wildcard subscription received
 only beta traffic. Each session fetched a unique random MQTT principal using a
 temporary HTTP-only cookie. An issuer-side expiry job removed one principal and

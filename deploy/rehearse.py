@@ -77,7 +77,7 @@ topic readwrite switchbot/test/status
             str(broker) + ":/lab",
             "--entrypoint",
             "sh",
-            "eclipse-mosquitto:2.0.22",
+            "eclipse-mosquitto@sha256:75d6662dee52c947dc9dd9c29f1d8d7ffef78ddaf38001caa09755681e8bbc98",
             "-ec",
             "chmod 600 /lab/passwords; mosquitto_passwd -U /lab/passwords; chmod 644 /lab/key.pem /lab/passwords",
         ],

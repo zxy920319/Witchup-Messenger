@@ -54,8 +54,11 @@ The published RP4 baseline records switchbot-mosquitto 2.1.2 in Docker,
 authenticated persistent MQTT on loopback 1883 and private Tailscale forwarding.
 No WSS or ACL directive was seen in the main configuration. Confirm effective
 includes, mounts, alias, startup order and permissions on RP4 before rollout.
-The isolated image is 2.0.22 because the registry did not provide the recorded
-2.1.2 tag. Test the actual image digest separately. The lab starts via Compose,
+The lab and deployment rehearsal pin the RP4 registry digest for Mosquitto
+2.1.2. Docker selects the native platform image from that manifest. On RP4
+the broker uses the switchbot-net network, restart policy unless-stopped,
+and mounts at /mosquitto/config, /mosquitto/data and /mosquitto/log. Confirm
+client DNS resolution separately before any live migration. The lab starts via Compose,
 binds its config and ACL read-only, writes credentials to tmpfs and persists
 /mosquitto/data in a dedicated volume. It never mounts RP4 files.
 

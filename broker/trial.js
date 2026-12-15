@@ -77,7 +77,7 @@ acl_file /lab/acl
   }
   rotate();
   docker("run","-d","--rm","--name",name,"-p","127.0.0.1::9001","-v",dir+":/lab:ro",
-    "--entrypoint","sh","eclipse-mosquitto:2.0.22","-ec",
+    "--entrypoint","sh","eclipse-mosquitto@sha256:75d6662dee52c947dc9dd9c29f1d8d7ffef78ddaf38001caa09755681e8bbc98","-ec",
     'umask 077; cat /lab/accounts > /tmp/pass; mosquitto_passwd -U /tmp/pass; chown mosquitto /tmp/pass; exec mosquitto -c /lab/broker.conf');
   started = true;
   const url = "wss://"+docker("port",name,"9001/tcp")+"/mqtt";
