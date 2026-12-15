@@ -1,0 +1,6 @@
+**
+!requirements.txt
+!messenger/
+!messenger/*.py
+!messenger/*.sql
+**/__pycache__
