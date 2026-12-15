@@ -1,0 +1,6 @@
+[Unit]
+Description=Snapshot and check Witchup Messenger storage
+[Service]
+Type=oneshot
+WorkingDirectory=%h/witchup-messenger
+ExecStart=/usr/bin/docker run --rm --network none --user 10001:10001 -v %h/witchup-messenger/control.py:/control.py:ro -v %h/witchup-messenger/backups:/backups -v witchup-messenger_messenger-data:/data --entrypoint python witchup:messenger-rp4-2 /control.py backup

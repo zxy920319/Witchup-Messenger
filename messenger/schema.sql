@@ -28,3 +28,4 @@ CREATE TABLE IF NOT EXISTS decisions(
  choice TEXT, created REAL, result TEXT
 );
 CREATE TABLE IF NOT EXISTS counters(name TEXT PRIMARY KEY, total INTEGER);
+CREATE TABLE IF NOT EXISTS board_changes(user TEXT PRIMARY KEY,revision INTEGER NOT NULL,pending INTEGER NOT NULL);

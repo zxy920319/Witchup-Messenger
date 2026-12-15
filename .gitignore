@@ -7,3 +7,8 @@ node_modules/
 *.key
 *.crt
 private/
+screen-entity
+walk-title
+collections.json
+*.tar
+*.pending

@@ -1,0 +1,7 @@
+[Unit]
+Description=Daily Witchup Messenger SQLite restore check
+[Timer]
+OnCalendar=*-*-* 03:40:00
+Persistent=true
+[Install]
+WantedBy=timers.target

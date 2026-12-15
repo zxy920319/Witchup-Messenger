@@ -9,6 +9,7 @@ import uuid
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+from .gateway import Gateway
 from .policy import (
     CHANNELS,
     Conflict,
@@ -28,6 +29,7 @@ def encode(value):
 class Store:
     def __init__(self, path, config, clock=time.time):
         self.config = config
+        self.gateway = Gateway(config["users"]) if config.get("gateway") else None
         self.clock = clock
         self.lock = threading.RLock()
         for user, grants in config.get("desktop_audiences", {}).items():

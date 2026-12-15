@@ -1,0 +1,10 @@
+[Unit]
+Description=Witchup Messenger Home delivery
+StartLimitIntervalSec=0
+[Service]
+ExecStart=/usr/bin/docker exec homeassistant python -B /config/witchup-messenger/home_bridge.py
+ExecStop=/usr/bin/docker exec homeassistant python -B /config/witchup-messenger/home_bridge.py stop
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=default.target
