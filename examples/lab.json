@@ -1,0 +1,19 @@
+{
+  "interactive": false,
+  "desktop_audiences":{"alex":["household"]},
+  "credentials": {
+    "demo-hub":{"role":"producer","id":"witchup-hub","audiences":["household","private"]},
+    "demo-home":{"role":"producer","id":"witchup-home","audiences":["household"]},
+    "demo-alex":{"role":"user","id":"alex"},
+    "demo-sam":{"role":"user","id":"sam"},
+    "demo-screen":{"role":"device","id":"hall"},
+    "demo-ops":{"role":"operator","id":"ops"}
+  },
+  "users":{"alex":["household","private"],"sam":["household"]},
+  "routes":{
+    "hall":{"user":"alex","channel":"mirror","audiences":["household"],"simulate":true},
+    "wake":{"user":"alex","channel":"wake","audiences":["household"],"simulate":true},
+    "mobile":{"user":"alex","channel":"phone","audiences":["household","private"],"simulate":true},
+    "rp5":{"user":"sam","channel":"ha","audiences":["household"],"simulate":true}
+  }
+}

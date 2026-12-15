@@ -1,0 +1,21 @@
+user hub
+topic write witchup/v1/projects/alpha/board/revision
+topic write witchup/v1/projects/beta/board/revision
+topic write witchup/v1/projects/alpha/board/preview
+topic write witchup/v1/projects/beta/board/preview
+
+user alpha
+topic read witchup/v1/projects/alpha/board/revision
+topic read witchup/v1/projects/alpha/board/preview
+
+user beta
+topic read witchup/v1/projects/beta/board/revision
+topic read witchup/v1/projects/beta/board/preview
+
+user monitor
+topic write witchup/v1/services/demo/status
+topic write witchup/v1/agents/demo/status
+
+user observer
+topic read witchup/v1/services/demo/status
+topic read witchup/v1/agents/demo/status

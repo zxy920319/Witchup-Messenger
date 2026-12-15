@@ -1,0 +1,1 @@
+{"name":"witchup-messenger","private":true,"type":"module","scripts":{"test":"node --test test/*.test.js","trial":"node broker/trial.js"},"devDependencies":{"mqtt":"^5.18.0","playwright-core":"^1.66.0"}}
