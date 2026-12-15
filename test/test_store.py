@@ -277,3 +277,6 @@ class HTTP(Fixture):
         self.assertEqual(api("screen", "active"), [])
         self.assertEqual(api("sam", "active")[0]["id"], id)
         self.assertEqual(api("ops", "metrics")["pending"], 1)
+        self.config["paused"] = True
+        self.assertEqual(api("hub", "notices", notice()), 503)
+        self.assertEqual(api("ops", "metrics")["pending"], 1)

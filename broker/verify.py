@@ -1,16 +1,25 @@
 """Run a disposable broker and real MQTT 5 clients with Docker Compose."""
+
+import json
 import subprocess
 import uuid
-from datetime import datetime, timezone
-import json
+from datetime import UTC, datetime
 from pathlib import Path
 
-compose = ["docker", "compose", "-p", "witchup-test-" + uuid.uuid4().hex,
-           "-f", str(Path(__file__).with_name("compose.yaml"))]
+compose = [
+    "docker",
+    "compose",
+    "-p",
+    "witchup-test-" + uuid.uuid4().hex,
+    "-f",
+    str(Path(__file__).with_name("compose.yaml")),
+]
 
 
 def run(*args, check=True):
-    result = subprocess.run([*compose, *args], capture_output=True, text=True, timeout=60)
+    result = subprocess.run(
+        [*compose, *args], capture_output=True, text=True, timeout=60, check=False
+    )
     if check and result.returncode:
         raise RuntimeError(result.stdout + result.stderr)
     return result
@@ -18,8 +27,21 @@ def run(*args, check=True):
 
 def client(tool, user, *args, **kwargs):
     auth = ["-u", user, "-P", "fixture-" + user] if user else []
-    return run("exec", "-T", "broker", "mosquitto_" + tool, "-h", "127.0.0.1",
-               "-V", "5", "-q", "1", *auth, *args, **kwargs)
+    return run(
+        "exec",
+        "-T",
+        "broker",
+        "mosquitto_" + tool,
+        "-h",
+        "127.0.0.1",
+        "-V",
+        "5",
+        "-q",
+        "1",
+        *auth,
+        *args,
+        **kwargs,
+    )
 
 
 def require(ok, detail):
@@ -30,31 +52,53 @@ def require(ok, detail):
 def publish(user, topic, body, *flags, denied=False):
     result = client("pub", user, "-t", topic, "-m", body, "-d", *flags, check=False)
     log = result.stdout + result.stderr
-    require(("RC:135" in log or "Not authorized" in log) if denied else
-            (result.returncode == 0 and ("RC:0)" in log or "RC:16)" in log)), log)
+    require(
+        ("RC:135" in log or "Not authorized" in log)
+        if denied
+        else (result.returncode == 0 and ("RC:0)" in log or "RC:16)" in log)),
+        log,
+    )
 
 
 def snapshot(user, topic, expected):
-    result = client("sub", user, "-t", topic, "-C", "1", "-W", "2", "-F", "%r %p",
-                    check=False)
+    result = client(
+        "sub", user, "-t", topic, "-C", "1", "-W", "2", "-F", "%r %p", check=False
+    )
     if expected is None:
         require(result.returncode == 27 and not result.stdout, result)
     else:
-        require(result.returncode == 0 and result.stdout.strip() == "1 " + expected, result)
+        require(
+            result.returncode == 0 and result.stdout.strip() == "1 " + expected, result
+        )
 
 
 def test():
     run("up", "--wait", "--wait-timeout", "20")
     board = "witchup/v1/projects/alpha/board/"
     status = "witchup/v1/services/demo/status"
-    body = json.dumps({"state": "up", "observed_at": datetime.now(timezone.utc).isoformat(),
-                       "ttl_seconds": 60})
+    body = json.dumps(
+        {
+            "state": "up",
+            "observed_at": datetime.now(UTC).isoformat(),
+            "ttl_seconds": 60,
+        }
+    )
     publish(None, status, "bad", denied=True)
-    publish("monitor", status, body, "-r", "-D", "publish", "message-expiry-interval", "60")
+    publish(
+        "monitor", status, body, "-r", "-D", "publish", "message-expiry-interval", "60"
+    )
     snapshot("observer", status, body)
     activity = json.dumps({**json.loads(body), "state": "idle", "ttl_seconds": 2})
-    publish("monitor", "witchup/v1/agents/demo/status", activity, "-r", "-D",
-            "publish", "message-expiry-interval", "2")
+    publish(
+        "monitor",
+        "witchup/v1/agents/demo/status",
+        activity,
+        "-r",
+        "-D",
+        "publish",
+        "message-expiry-interval",
+        "2",
+    )
     snapshot("observer", "witchup/v1/agents/demo/status", activity)
     publish("observer", status, "bad", denied=True)
     publish("alpha", board + "revision", "bad", denied=True)
@@ -88,6 +132,3 @@ if __name__ == "__main__":
         raise
     finally:
         run("down", "-v")
-
-
-

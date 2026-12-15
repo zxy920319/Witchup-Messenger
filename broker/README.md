@@ -17,6 +17,7 @@ Grant access to concrete IDs only. Use a new version prefix for breaking changes
 | `witchup/v1/projects/{project}/board/preview` | Hub → project members | No | `{"card":"demo"}` transient drag hint. Never persist or apply as a committed move. |
 | `witchup/v1/services/{service}/status` | Service monitor → operators | Yes | Latest health observation. |
 | `witchup/v1/agents/{agent}/status` | Agent monitor → operators | Yes | Latest activity observation, excluding task contents. |
+| `witchup/v1/users/{user}/notices` | Messenger → individual recipient | No | `{"seq":5,"id":"opaque","revision":2}`. Refetch active state and history. Per-recipient changes can share a source revision. |
 
 Status example: `{"state":"up","observed_at":"2026-12-15T12:00:00Z","ttl_seconds":60}`.
 Set MQTT Message Expiry Interval to the remaining lifetime in seconds. Readers
@@ -27,3 +28,5 @@ The lab ACL limits delivery and publication. Mosquitto may acknowledge a wildcar
 subscription while filtering unauthorized messages. The test checks actual
 delivery using a retained probe and an authorized control reader. Retain flags
 and payload schemas are publisher responsibilities. The ACL does not enforce them.
+
+See the [Messenger service guide](../SERVICE.md) for API usage and the deployment rehearsal.

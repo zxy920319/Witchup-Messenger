@@ -9,6 +9,10 @@ from .policy import Conflict, Forbidden, check
 from .store import encode
 
 
+class Paused(Exception):
+    pass
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 10
 
@@ -38,6 +42,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.command + " " + self.path
         role = identity["role"]
         user = identity["id"]
+        if store.config.get("paused") and role != "operator":
+            raise Paused
         if role == "producer":
             if path == "POST /v1/notices":
                 return store.submit(identity, data)
@@ -90,6 +96,8 @@ class Handler(BaseHTTPRequestHandler):
             code = 200
         except Forbidden:
             code, result = 403, {"error": "forbidden"}
+        except Paused:
+            code, result = 503, {"error": "maintenance"}
         except Conflict:
             code, result = 409, {"error": "revision or state conflict"}
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):

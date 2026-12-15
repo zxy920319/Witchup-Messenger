@@ -120,5 +120,3 @@ acl_file /lab/acl
   if(started) docker("rm","-f",name);
   rmSync(dir,{recursive:true,force:true});
 }
-
-

@@ -25,4 +25,3 @@ services:
         exec mosquitto -c /lab/mosquitto.conf
 volumes:
   data:
-

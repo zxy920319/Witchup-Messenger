@@ -30,9 +30,10 @@ def main():
         threads = [
             threading.Thread(target=worker, args=(store, d, stop))
             for d in config["routes"]
+            if not config.get("paused")
         ]
         threads.append(threading.Thread(target=maintain))
-        if "mqtt" in config:
+        if "mqtt" in config and not config.get("paused"):
             from .mqtt import publish_loop
 
             threads.append(threading.Thread(target=publish_loop, args=(store, stop)))
