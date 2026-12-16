@@ -26,6 +26,14 @@ def main():
             store.prune()
             stop.wait(60)
 
+    def push_worker():
+        from .push import flush
+
+        while not stop.is_set():
+            if not config.get("paused"):
+                flush(store)
+            stop.wait(10)
+
     with server(store, (args.bind, args.port)) as http:
         threads = [
             threading.Thread(target=worker, args=(store, d, stop))
@@ -33,6 +41,7 @@ def main():
             if not config.get("paused")
         ]
         threads.append(threading.Thread(target=maintain))
+        threads.append(threading.Thread(target=push_worker))
         if "mqtt" in config and not config.get("paused"):
             from .mqtt import publish_loop
 

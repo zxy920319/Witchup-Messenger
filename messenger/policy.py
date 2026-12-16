@@ -49,7 +49,17 @@ def validate(body, principal):
     if op != "upsert":
         check(set(body) == BASE)
         return None
-    check(BASE - {"operation"} | CONTENT <= set(body) <= BASE | CONTENT)
+    check(
+        BASE - {"operation"} | CONTENT
+        <= set(body)
+        <= BASE | CONTENT | {"project", "ticket", "result"}
+    )
+    for field in ("project", "ticket"):
+        if field in body:
+            identifier(body[field])
+    if "result" in body:
+        check(type(body["result"]) is bool and "ticket" in body)
+    check("ticket" not in body or "project" in body)
     identifier(body["type"])
     check(body["priority"] in tuple(PRIORITIES))
     string(body["title"], 200)
@@ -72,7 +82,19 @@ def validate(body, principal):
 def preferences(p):
     check(
         isinstance(p, dict)
-        and set(p) <= {"channels", "sources", "types", "priorities", "quiet"}
+        and set(p)
+        <= {
+            "channels",
+            "sources",
+            "types",
+            "priorities",
+            "quiet",
+            "muted",
+            "projects",
+            "events",
+            "digest",
+            "inbox",
+        }
     )
     for k, options in (
         ("channels", CHANNELS),
@@ -86,6 +108,22 @@ def preferences(p):
         for value in p[k]:
             identifier(value)
             check(options is None or value in options)
+    if "inbox" in p:
+        check(type(p["inbox"]) is bool)
+    for k in ("muted", "projects"):
+        check(isinstance(p.get(k, []), list))
+        for value in p.get(k, []):
+            identifier(value)
+    rules = p.get("events", {})
+    check(isinstance(rules, dict))
+    for event, channels in rules.items():
+        identifier(event)
+        check(
+            isinstance(channels, list)
+            and all(c in CHANNELS | {"push", "inbox"} for c in channels)
+        )
+    if "digest" in p:
+        check(type(p["digest"]) is int and 0 <= p["digest"] < 1440)
     if "quiet" in p:
         q = p["quiet"]
         check(
@@ -110,7 +148,22 @@ def preferences(p):
         check(q["start"] != q["end"])
 
 
+def selected(body, channel, p):
+    project = body.get("project")
+    if project and (
+        project in p.get("muted", [])
+        or ("projects" in p and project not in p["projects"])
+    ):
+        return False
+    rules = p.get("events", {})
+    if body["type"] in rules:
+        return channel in rules[body["type"]]
+    return channel == "inbox" or not body["type"].endswith(".progress")
+
+
 def eligibility(body, route, p, now):
+    if not selected(body, route["channel"], p):
+        return "skip"
     if any(
         field in route and body[key] not in route[field]
         for field, key in (("sources", "source"), ("types", "type"))
@@ -126,6 +179,8 @@ def eligibility(body, route, p, now):
         ("sources", body["source"]),
         ("priorities", body["priority"]),
     ):
+        if key == "channels" and route["channel"] == "push":
+            continue
         if key in p and value not in p[key]:
             return "skip"
     if "quiet" in p:

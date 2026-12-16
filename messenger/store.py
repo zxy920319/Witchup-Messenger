@@ -80,6 +80,9 @@ class Store:
         )
 
     def changed(self, id, user=None):
+        if self.gateway:
+            for target in ([user] if user else self.config["users"]):
+                self.gateway.signal(target, "notices")
         self.db.execute(
             """INSERT INTO changes(id,revision,user,created)
           SELECT n.id,n.revision,r.user,? FROM notices n JOIN recipients r USING(id)
@@ -172,6 +175,8 @@ class Store:
                     expires,
                 ),
             )
+            db.execute("DELETE FROM reminders WHERE id=?", (id,))
+            db.execute("DELETE FROM push_queue WHERE id=?", (id,))
             if state == "active":
                 db.execute("DELETE FROM recipients WHERE id=?", (id,))
                 for user, grants in self.config["users"].items():
@@ -180,6 +185,9 @@ class Store:
                     db.execute(
                         "INSERT INTO recipients(id,user) VALUES(?,?)", (id, user)
                     )
+                    from .push import enqueue
+
+                    enqueue(self, user, id, rev, body)
                     for dest, route in self.config["routes"].items():
                         if (
                             route["user"] == user
@@ -200,10 +208,19 @@ class Store:
         with self.transaction() as db:
             if value is not None:
                 preferences(value)
+                if self._settings(user).get("digest") != value.get("digest"):
+                    from .push import scheduled
+
+                    db.execute(
+                        "UPDATE push_queue SET due=? WHERE device IN (SELECT device FROM push_devices WHERE user=?)",
+                        (scheduled(value, self.clock()), user),
+                    )
                 db.execute(
                     "INSERT OR REPLACE INTO preferences VALUES(?,?)",
                     (user, encode(value)),
                 )
+                if self.gateway:
+                    self.gateway.signal(user, "notices")
             return self._settings(user)
 
     def _settings(self, user):
@@ -215,7 +232,15 @@ class Store:
     def inbox(self, user, history=False, device=None):
         with self.transaction() as db:
             self.expire()
+            from .policy import selected
+
             items = []
+            prefs = self._settings(user)
+            self.wake()
+            sleeping = {
+                r[0]
+                for r in db.execute("SELECT id FROM reminders WHERE user=?", (user,))
+            }
             for row in db.execute(
                 """SELECT n.*,r.read,r.acknowledged,r.dismissed,d.result FROM notices n
                 JOIN recipients r USING(id) LEFT JOIN decisions d USING(id) WHERE r.user=? AND body IS NOT NULL AND
@@ -225,6 +250,19 @@ class Store:
                 if row["audience"] not in self.config["users"].get(user, []):
                     continue
                 body = json.loads(row["body"])
+                if not history and row["id"] in sleeping:
+                    continue
+                if (
+                    not history
+                    and not device
+                    and (
+                        not prefs.get("inbox", True)
+                        or not selected(body, "inbox", prefs)
+                    )
+                ):
+                    continue
+                if not device:
+                    body["updated"] = row["updated"]
                 if row["result"]:
                     body["outcome"] = row["result"]
                 if device:
@@ -265,6 +303,24 @@ class Store:
                     break
             return items
 
+    def wake(self):
+        for id, user, rev in self.db.execute(
+            "SELECT id,user,revision FROM reminders WHERE due<=?", (self.clock(),)
+        ).fetchall():
+            self.db.execute("DELETE FROM reminders WHERE id=? AND user=?", (id, user))
+            row = self.db.execute(
+                "SELECT body FROM notices WHERE id=? AND revision=? AND state='active' AND expires>?",
+                (id, rev, self.clock()),
+            ).fetchone()
+            if row:
+                self.db.execute(
+                    "UPDATE recipients SET read=0 WHERE id=? AND user=?", (id, user)
+                )
+                from .push import enqueue
+
+                enqueue(self, user, id, rev, json.loads(row[0]))
+                self.changed(id, user)
+
     def act(self, user, id, rev, action, choice=None):
         check(type(rev) is int and isinstance(action, str))
         with self.transaction() as db:
@@ -278,6 +334,26 @@ class Store:
                 raise Forbidden
             if row["revision"] != rev or row["state"] != "active" or row["dismissed"]:
                 raise Conflict
+            if action == "snooze":
+                check(type(choice) is int and choice in (15, 60, 1440))
+                due = self.clock() + 60 * choice
+                check(row["expires"] > due)
+                db.execute(
+                    "INSERT OR REPLACE INTO reminders VALUES(?,?,?,?)",
+                    (id, user, rev, due),
+                )
+                db.execute(
+                    "DELETE FROM push_queue WHERE id=? AND device IN (SELECT device FROM push_devices WHERE user=?)",
+                    (id, user),
+                )
+                self.changed(id, user)
+                return
+            if action == "unread":
+                db.execute(
+                    "UPDATE recipients SET read=0 WHERE id=? AND user=?", (id, user)
+                )
+                self.changed(id, user)
+                return
             if action == "respond":
                 if not self.config.get("interactive"):
                     raise Forbidden
@@ -299,6 +375,10 @@ class Store:
                     f"UPDATE recipients SET read=1,{action}=1 WHERE id=? AND user=?",
                     (id, user),
                 )
+                if action == "dismissed":
+                    db.execute(
+                        "DELETE FROM reminders WHERE id=? AND user=?", (id, user)
+                    )
                 if action == "dismissed":
                     self.stop(id, user)
                 self.changed(id, user)
@@ -372,6 +452,15 @@ class Store:
                             )
                             continue
                         allowed = mode == "send"
+                        reminder = db.execute(
+                            "SELECT due FROM reminders WHERE id=? AND user=?",
+                            (row["id"], user),
+                        ).fetchone()
+                        if reminder and reminder[0] > now:
+                            db.execute(
+                                "UPDATE work SET due=? WHERE seq=?", (reminder[0], seq)
+                            )
+                            continue
                 elif row["current"] != row["revision"]:
                     # Skip obsolete clears after a replacement was already sent.
                     allowed = (
@@ -418,8 +507,10 @@ class Store:
         with self.transaction() as db:
             return [
                 dict(row)
-                for row in db.execute("""SELECT seq,id,revision,destination,op,state,attempts,updated
-               FROM work WHERE state IN ('uncertain','failed') ORDER BY updated LIMIT 250""")
+                for row in db.execute(
+                    """SELECT seq,id,revision,destination,op,state,attempts,updated
+               FROM work WHERE state IN ('uncertain','failed') ORDER BY updated LIMIT 250"""
+                )
             ]
 
     def reconcile(self, seq, id, revision, observed):
@@ -464,6 +555,9 @@ class Store:
                 """DELETE FROM work WHERE updated<? AND state NOT IN ('pending','sending')
                 AND id NOT IN (SELECT id FROM notices WHERE state='active')""",
                 (now - 7 * 86400,),
+            )
+            db.execute(
+                "DELETE FROM push_queue WHERE id IN (SELECT id FROM notices WHERE state!='active')"
             )
             db.execute("DELETE FROM changes WHERE created<?", (now - 86400,))
             db.execute(
