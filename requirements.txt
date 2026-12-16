@@ -1,2 +1,4 @@
 paho-mqtt==2.2.0
 tzdata==2026.6
+
+pywebpush==2.5.0

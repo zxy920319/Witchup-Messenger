@@ -133,3 +133,11 @@ Never ship service tokens to a browser.
 
 These are local results. No board acceptance or production migration is implied.
 See [operations](deploy/README.md) for staging and rollback.
+
+## Optional browser delivery
+
+Keep the existing private service configuration outside the checkout. Without a push section no new browser subscription is accepted. To opt in on a deployment, provision a VAPID P-256 pair. Mount its private PEM read-only for Messenger and set push.private_key to that absolute path. Set push.public_key to the unpadded base64url uncompressed public point, push.subject to the operator contact mailto URI and push.audiences to an object mapping each enabled user to a list of allowed audiences. Normal user grants also apply. Protect the SQLite volume and backups as sensitive data, including subscription endpoints. Never log request bodies.
+
+On HTTPS, open Hub notifications → settings and enable this device. GET /v1/push returns publicKey and the user's hashed device IDs. POST with subscription registers the browser after explicit permission. POST with remove (the SHA-256 hex of the endpoint) deletes only that user's device and cascades queued items. HTTP 404/410 retires a subscription. Push requests use Web Push encryption, VAPID, no redirects and a count-only payload. Delivery is best effort. Failure increments push_failed without repeating an uncertain send. Verify provider acceptance separately from device display.
+
+Notices may include project and ticket identifiers and a boolean result flag. Consecutive ticket.progress notices are silent externally unless explicitly routed. State accepts unread and snooze with choice in minutes (15, 60 or 1440, before expiry). A reminder never changes task acceptance. Preferences add inbox, projects (optional allowlist), muted (project IDs), events (type to channels, including inbox and push), and digest (optional UTC minute of day for a daily push summary). Push always requires a device subscription. Quiet hours and grants are checked again at send. Expired and read alerts do not enter a summary. Reopening the browser after revocation requires a new subscription if the provider invalidated it.

@@ -80,6 +80,12 @@ class Handler(BaseHTTPRequestHandler):
                 return store.gateway.wait(
                     user, self.headers.get("X-Messenger-Cursor", "")
                 )
+            if self.path == "/v1/push":
+                from .push import registration
+
+                return registration(
+                    store, user, data if self.command == "POST" else None
+                )
             if path == "GET /v1/desktop":
                 if "desktop" not in store.settings(user).get("channels", []):
                     return []
