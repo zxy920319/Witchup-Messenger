@@ -1,6 +1,7 @@
 """Run from the root with python -m deploy.rehearse. Only disposable credentials."""
 
 import json
+from broker.temporary import labels, rehearsal
 import os
 import queue
 import shutil
@@ -18,7 +19,7 @@ from examples.calendar_bridge import http_sender, utc
 from messenger.mqtt import Publisher, snapshot
 
 
-def setup(root):
+def setup(root, project):
     broker = root / "broker"
     service = root / "messenger"
     broker.mkdir()
@@ -73,6 +74,7 @@ topic readwrite switchbot/test/status
             "docker",
             "run",
             "--rm",
+            *(arg for k,v in labels(project).items() for arg in ("--label", f"{k}={v}")),
             "-v",
             str(broker) + ":/lab",
             "--entrypoint",
@@ -103,7 +105,12 @@ def retry(fn):
 
 
 def run(root):
-    setup(root)
+    with rehearsal() as (project, overlay):
+        check(root, project, overlay)
+
+
+def check(root, project, overlay):
+    setup(root, project)
     env = {
         **os.environ,
         "PRIVATE_DIR": str(root),
@@ -113,11 +120,11 @@ def run(root):
         "HTTP_PORT": "0",
         "WSS_PORT": "0",
     }
-    project = "rehearse-" + uuid.uuid4().hex
+
 
     def compose(*args):
         return subprocess.check_output(
-            ["docker", "compose", "-p", project, "-f", "deploy/compose.yaml", *args],
+            ["docker", "compose", "-p", project, "-f", "deploy/compose.yaml", "-f", overlay, *args],
             env=env,
             text=True,
             timeout=100,

@@ -4,6 +4,7 @@ import json
 import subprocess
 import tempfile
 import uuid
+from temporary import rehearsal
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -164,10 +165,13 @@ def test():
 
 
 if __name__ == "__main__":
-    try:
-        test()
-    except Exception:
-        print(run("logs", check=False).stdout)
-        raise
-    finally:
-        run("down", "-v")
+    with rehearsal(broker_only=True) as (project, overlay):
+        compose[3] = project
+        compose.extend(["-f", overlay])
+        try:
+            test()
+        except Exception:
+            print(run("logs", check=False).stdout)
+            raise
+        finally:
+            run("down", "-v")
