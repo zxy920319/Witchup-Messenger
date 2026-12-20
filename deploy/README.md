@@ -63,3 +63,9 @@ establish compatibility with the actual RP4 network or phone.
   If a legacy sender cannot target individual destinations, hold partial
   occurrences for reconciliation. Repeat separately for Dog Walk after
   verifying live status and resolution. A dismissal cannot record completion.
+
+## Disposable Docker runs
+
+Run the broker and service rehearsals on a local Docker daemon. Each run holds a private lock in ~/.witchup/rehearsals and labels its test resources with product, purpose, run and temporary status. On the next run, unlocked markers identify interrupted tests. Cleanup only targets matching labels. Do not copy these markers to other machines or reuse rehearsal resources for production.
+
+Run python -m test.docker_cleanup to check parallel isolation, failure and interrupted-run recovery. The check creates temporary volumes. Production Compose, persistent data and backup archives are outside this cleanup.
