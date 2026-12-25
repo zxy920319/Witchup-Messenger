@@ -1,4 +1,4 @@
-# Witchup Messenger pilot
+# WuMode Messenger pilot
 
 For the RP4 deployment see [production operations](production/README.md).
 The pilot results below describe the isolated development environment.
