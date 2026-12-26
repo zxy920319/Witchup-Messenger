@@ -16,6 +16,7 @@ WuMode Messenger 是 WuMode 的共享消息服务，独立维护仓库、构建�
 
 - [服务接口与本地测试](SERVICE.md)
 - [本地 MQTT 实验与主题登记表](broker/README.md)
+- [1.28 英寸只读圆屏示例与硬件交接](examples/badge.md)
 - [RP4 部署与恢复](production/README.md)
 
 仓库由 Witchup-Messenger 更名为 WuMode-Messenger。RP4 继续使用原有部署目录、Compose 项目名、镜像、卷、网络别名、MQTT 主题和客户端标识。更名无需重建容器或重跑初始化脚本。每个发送端只保留一个活跃写入者。
