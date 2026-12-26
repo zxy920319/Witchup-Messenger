@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圆屏状态 · WuMode Messenger</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6fa;color:#172541;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(840px,calc(100% - 32px));margin:clamp(24px,9vh,96px) auto}
+header,footer,.pager,.reading{display:flex;align-items:center;justify-content:space-between}
+header{margin-bottom:20px;font-weight:650;font-size:14px}
+header span{font-size:12px;border:1px solid #c6d1df;border-radius:20px;padding:4px 11px;color:#51617b}
+article{border:1px solid #dfe4ec;border-radius:24px;background:white;display:grid;grid-template-columns:45% 55%;overflow:hidden;box-shadow:0 12px 40px #19344a09}
+figure{margin:0;padding:52px 0 34px;background:radial-gradient(#fff 10%,#e7edf5);display:grid;justify-items:center;align-content:center}
+#face{width:240px;height:240px;border-radius:50%;background:radial-gradient(ellipse at 50% 5%,#1b2b3c,#080e18 76%);color:#f8fbff;position:relative;
+box-shadow:0 0 0 4px #343b48,0 0 0 6px #101722,0 12px 22px #11192f38;--accent:#64ebc4;
+display:grid;justify-items:center;align-content:center;grid-template-rows:32px 100px 24px;align-items:center;font-variant-numeric:tabular-nums}
+#face.warn{--accent:#ffbf69}
+#face:before{content:"";position:absolute;inset:8px;border:2px solid color-mix(in srgb,var(--accent) 45%,transparent);border-top-color:var(--accent);border-radius:50%}
+#heading{font-size:15px;color:var(--accent);font-weight:650}
+#list{width:164px;display:grid;gap:6px;text-align:center}
+.reading{line-height:24px}
+.reading bdi{font:550 14px system-ui,"Microsoft YaHei",sans-serif}
+.reading span{font-size:13px;color:#b9d1e6}
+.reading .fault{color:#ffbf69}
+.long{font-size:12px;line-height:15px;overflow-wrap:anywhere}
+.long span{display:block;color:var(--accent);margin-top:3px}
+#caption{font-size:12px;color:#cedbea}
+.pager{margin:28px 0 10px;gap:20px;font-size:13px}
+button{color:inherit;background:white;cursor:pointer;border:1px solid #d7dfea;border-radius:10px;font:inherit}
+button:disabled{opacity:.42;cursor:default}
+.pager button{height:34px;width:34px;font-size:18px;border-radius:50%}
+figcaption,footer,p{color:#596b85;font-size:13px}
+section{padding:36px 32px}
+h1{font-size:23px;margin:0}
+p{margin:6px 0 22px}
+nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+nav button{text-align:left;padding:13px 15px;font-size:14px;font-weight:550}
+button:not(:disabled):hover,button[aria-pressed=true]{color:#5342c6;border-color:#7061d8;background:#f3f1ff}
+#note{margin:22px 0 0;min-height:44px}
+footer{padding-top:16px;flex-wrap:wrap;gap:6px}
+@media(max-width:700px){article{grid-template-columns:1fr}figure{padding:30px 0 18px}section{padding:22px}main{margin:20px auto}}
+</style>
+<main>
+<header>WuMode Messenger <span>本地模拟</span></header>
+<article>
+<figure>
+<div id="face" role="status" aria-label="圆屏">
+  <div id="heading"></div><div id="list"></div><div id="caption"></div>
+</div>
+<div class="pager"><button id="prev" aria-label="上一屏">‹</button><span id="position"></span><button id="next" aria-label="下一屏">›</button></div>
+<figcaption>1.28 英寸预览 · 240 × 240 px</figcaption>
+</figure>
+<section>
+<h1>随身状态屏</h1>
+<p>选择场景，查看活动中的 Agent 与服务状态。</p>
+<nav aria-label="演示场景"></nav>
+<p id="note"></p>
+</section>
+</article>
+<footer>只读示例 · 合成快照回放<span>状态协议 v1 / MQTT 5</span></footer>
+</main>
+<script type="module">
+import {badgeSummary} from "../web/badge.js";
+
+const el = id => document.getElementById(id);
+const labels = {running:"运行中",busy:"忙碌",up:"正常",down:"离线",failed:"失败",degraded:"异常",recovered:"已恢复"};
+let index = 0, pages = [], current;
+const measure = document.createElement("canvas").getContext("2d");
+measure.font = '550 14px system-ui,"Microsoft YaHei",sans-serif';
+function draw(summary) {
+  const reset = !summary || !current || current.faults !== summary.faults;
+  current = summary;
+  pages = [];
+  for (const row of summary?.rows ?? []) {
+    const long = measure.measureText(row.name).width > 110;
+    const tail = pages.at(-1);
+    if (!tail || tail.long || long || tail.rows.length === 3) pages.push({long,rows:[]});
+    pages.at(-1).rows.push(row);
+  }
+  if (reset || index >= pages.length) index = 0;
+  show();
+}
+function show() {
+  const page = pages[index];
+  const s = current;
+  el("face").classList.toggle("warn",!s || !!(s.faults || s.unknown));
+  el("heading").textContent = !s ? "连接中断" : s.faults ? s.faults+" 项异常" : s.active ? s.active+" 个活跃 Agent" : s.unknown ? "状态待确认" : "暂无活跃 Agent";
+  el("list").replaceChildren();
+  for (const row of page?.rows ?? []) {
+    const line = document.createElement("div");
+    line.className = page.long ? "long" : "reading";
+    const name = document.createElement("bdi"), state = document.createElement("span");
+    name.textContent = row.name;
+    state.textContent = labels[row.state];
+    if (row.fault) state.className = "fault";
+    line.append(name,state);
+    el("list").append(line);
+  }
+  if (!page) el("list").textContent = !s || s.unknown ? "状态未知" : "暂无活动";
+  el("caption").textContent = !s ? "等待重连" : s.unknown ? s.unknown+" 项未知" : "当前快照";
+  el("position").textContent = (index+1)+" / "+Math.max(1,pages.length);
+  el("prev").disabled = index === 0;
+  el("next").disabled = index+1 >= pages.length;
+}
+el("next").onclick = () => { index++; show(); };
+el("prev").onclick = () => { index--; show(); };
+
+const healthy = ["services","Messenger","up"];
+const active = ["agents","Codex","running"];
+const scenarios = [
+ ["多个 Agent","只展示公开名称和状态。翻页可查看其他设备。",[active,["agents","Antigravity","busy"],healthy,["services","Home","up"]]],
+ ["暂无活动","采集正常，当前没有运行中的 Agent。", [["agents","Codex","idle"],healthy]],
+ ["多个告警","异常排在前面，其他活动和服务仍可翻页查看。",[active,["services","Home","down"],["agents","Builder","failed"],healthy]],
+ ["长名称","长名称独占一屏，保留完整文字。",[["agents","Long-provider-name-".repeat(3),"running"],healthy]],
+ ["采样过期","失效读数显示未知，不据此判断设备关机。",[active,["services","Home","up",60]]],
+ ["断开连接","断线即清空，停止展示之前收到的状态。",null],
+ ["重新连接","只读取重连后的快照。旧告警不会自动沿用。",[["agents","Builder","running"],["services","Home","recovered"]]],
+];
+for (const [label,note,rows] of scenarios) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.onclick = () => {
+    document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+    el("note").textContent = note;
+    index = 0;
+    const now = Date.now();
+    draw(rows && badgeSummary(rows.map(([kind,display_name,state,age=0],i)=>[
+      "witchup/v1/"+kind+"/demo-"+i+"/status",
+      {version:1,display_name,state,observed_at:new Date(now-age*1000).toISOString(),ttl_seconds:60},
+    ]),now));
+  };
+  document.querySelector("nav").append(button);
+}
+document.querySelector("nav button").click();
+</script>
+</html>
